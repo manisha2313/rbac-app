@@ -37,3 +37,15 @@ export interface Role {
   description?: string | null;
   permissions?: Permission[];
 }
+
+export interface UpdateUserPayload {
+  fullName: string;
+  email: string;
+  isActive: boolean;
+  roleIds: number[];
+}
+
+export interface DeleteUserResponse {
+  success: boolean;
+  message: string;
+}

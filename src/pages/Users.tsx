@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
 import { Link } from "react-router";
-import Modal from "../components/modal/AddUserModal.tsx";
+import AddUserModal from "../components/modal/AddUserModal.tsx";
 import ConfirmationModal from "../components/modal/ConfirmationModal.tsx";
+import EditUserModal from "../components/modal/EditUserModal.tsx";
+import { deleteUser } from "../services/userService.ts";
 interface RoleOption {
   id: number;
   name: string;
@@ -46,6 +48,17 @@ function Users() {
   const [loading, setLoading] = useState(false);
   const [isModalOpen, setModalOpen] = useState(false);
   const [isConfirmationModalOpen, setConfirmationModalOpen] = useState(false);
+  const [userIdToDelete, setUserIdToDelete] = useState<number | null>(null);
+  const [isDeletingUser, setIsDeletingUser] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [isEditModalOpen, setEditModalOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const handleEditClick = (user: User) => {
+    setSelectedUser(user);
+    setEditModalOpen(true);
+  };
+
   const fetchUsers = async () => {
     setLoading(true);
     try {
@@ -57,6 +70,7 @@ function Users() {
       setLoading(false);
     }
   };
+
   useEffect(() => {
     fetchUsers();
   }, []);
@@ -72,6 +86,36 @@ function Users() {
 
     return matchesSearch && matchesRole;
   });
+
+  const handleDeleteClick = (userId: number) => {
+    setUserIdToDelete(userId);
+    setConfirmationModalOpen(true);
+  };
+
+  const confirmDeleteUser = async () => {
+    if (userIdToDelete === null) return;
+
+    setIsDeletingUser(true);
+    try {
+      await deleteUser(userIdToDelete);
+      setConfirmationModalOpen(false);
+      setUserIdToDelete(null);
+      await fetchUsers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete user");
+    } finally {
+      setIsDeletingUser(false);
+      setConfirmationModalOpen(false);
+      setUserIdToDelete(null);
+    }
+  };
+  const totalPages = Math.ceil(filteredUsers.length / 10);
+  const handlePageChange = (newPage: number) => {
+    if (newPage < 1 || newPage > totalPages) {
+      return;
+    }
+    setCurrentPage(newPage);
+  };
   return (
     <div className="min-h-screen mx-auto">
       <div className="flex justify-between items-center">
@@ -88,8 +132,8 @@ function Users() {
           Add User
         </button>
       </div>
-      <div className="flex flex-row max-w-7xl mx-auto sm:px-6 lg:px-6 gap-4 bg-white shadow rounded-lg  sm:p-6 xl:p-8 mb-4">
-        <search className=" w-1/2">
+      <div className="flex flex-row sm:px-6 lg:px-6 gap-4 bg-white shadow rounded-lg  sm:p-6 xl:p-8 mb-4">
+        <search className="w-full flex flex-col justify-center">
           <input
             type="text"
             placeholder="Search users..."
@@ -99,16 +143,16 @@ function Users() {
           />
         </search>
 
-        <div>
-          <label htmlFor="role" className="mb-1 block text-sm">
+        <div className="w-1/2 flex flex-col justify-items-center">
+          {/* <label htmlFor="role" className="mb-1 block text-sm w-full">
             Filter by Role
-          </label>
+          </label> */}
 
           <select
             id="role"
             value={selectedRoleId}
             onChange={(event) => setSelectedRoleId(event.target.value)}
-            className="w-full rounded-lg border px-3 py-2"
+            className="w-full rounded-lg border px-3 py-2 "
           >
             <option value="">All roles</option>
 
@@ -126,7 +170,7 @@ function Users() {
             setSearchTerm("");
             setSelectedRoleId("");
           }}
-          className="max-w-7xl sm:px-6 py-2 w-auto bg-blue-500 text-white rounded hover:bg-blue-600"
+          className=" sm:px-6 py-2 w-1/6 bg-blue-500 text-white rounded hover:bg-blue-600"
         >
           Clear
         </button>
@@ -145,11 +189,6 @@ function Users() {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Role
                 </th>
-                {error && (
-                  <p role="alert" className="text-sm text-red-600">
-                    {error}
-                  </p>
-                )}
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Actions
                 </th>
@@ -193,13 +232,16 @@ function Users() {
                         "No role"}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <button className="text-blue-500 hover:text-blue-700">
+                      <button
+                        onClick={() => handleEditClick(user)}
+                        className="text-blue-500 hover:text-blue-700"
+                      >
                         Edit
                       </button>
                       <button
                         type="button"
                         className="text-red-500 hover:text-red-700 ml-2"
-                        onClick={() => setConfirmationModalOpen(true)}
+                        onClick={() => handleDeleteClick(user.id)}
                       >
                         Delete
                       </button>
@@ -209,16 +251,52 @@ function Users() {
               )}
             </tbody>
           </table>
+          {error && (
+            <p role="alert" className="text-sm text-red-600">
+              {error}
+            </p>
+          )}
+        </div>
+        <div className="flex justify-center mt-4">
+          <div className="flex">
+            <button
+              onClick={() => handlePageChange(currentPage - 1)}
+              className="text-sm background-gray-200 px-2 py-1 rounded hover:bg-gray-300"
+            >
+              Previous
+            </button>
+            <button className="mx-2 text-sm background-gray-200 px-2 py-1 rounded hover:bg-gray-300">
+              {currentPage} of {totalPages}
+            </button>
+            <button
+              onClick={() => handlePageChange(currentPage + 1)}
+              className="text-sm background-gray-200 px-2 py-1 rounded hover:bg-gray-300"
+            >
+              Next
+            </button>
+          </div>
         </div>
       </div>
-      <Modal
+      <AddUserModal
         isOpen={isModalOpen}
         onClose={() => setModalOpen(false)}
         onSuccess={fetchUsers}
       />
+      <EditUserModal
+        isOpen={isEditModalOpen}
+        user={selectedUser}
+        onClose={() => setEditModalOpen(false)}
+        onSuccess={fetchUsers}
+      />
       <ConfirmationModal
         isOpen={isConfirmationModalOpen}
-        onClose={() => setConfirmationModalOpen(false)}
+        onClose={() => {
+          if (isDeletingUser) return;
+          setConfirmationModalOpen(false);
+          setUserIdToDelete(null);
+        }}
+        onConfirm={confirmDeleteUser}
+        isLoading={isDeletingUser}
       />
     </div>
   );
