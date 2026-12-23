@@ -5,7 +5,7 @@ export interface User {
   fullName: string;
   isActive: boolean;
   lastLogin: string | null;
-  createdAt: string;
+  createdAt?: string;
   roles: Role[];
 }
 
@@ -26,8 +26,8 @@ export interface CreateUserResponse {
 export interface Permission {
   id: number;
   name: string;
-  action?: string;
-  resource?: string;
+  action: string;
+  resource: string;
   description?: string | null;
 }
 
@@ -35,14 +35,15 @@ export interface Role {
   id: number;
   name: string;
   description?: string | null;
+  level: number;
   permissions?: Permission[];
 }
 
 export interface UpdateUserPayload {
   fullName: string;
   email: string;
-  isActive: boolean;
-  roleIds: number[];
+  isActive?: boolean;
+  roleIds?: number[];
 }
 
 export interface DeleteUserResponse {

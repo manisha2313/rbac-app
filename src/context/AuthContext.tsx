@@ -1,36 +1,29 @@
-import { createContext, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import type { User } from "../types/user";
+import authService from "../services/authService";
 
 interface AuthContextType {
-  //define the shape of the context value
   token: string | null;
   user: User | null;
   isAuthenticated: boolean;
   setAuth: (token: string, user: User) => void;
   clearAuth: () => void;
+  refreshUser: () => Promise<User | null>;
 }
-interface User {
-  username: string | null;
-  email: string | null;
-  fullName: string | null;
-  isActive: boolean;
-}
+
 interface AuthProviderProps {
-  //create the props for the AuthProvider component
   children: ReactNode;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined); //create the context with an undefined default value
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: AuthProviderProps) {
-  //create the AuthProvider component
   const [token, setToken] = useState<string | null>(() =>
-    // initialize the token state(react state) from localStorage
     localStorage.getItem("token"),
   );
 
   const [user, setUser] = useState<User | null>(() => {
-    // initialize the user state(react state) from localStorage
     const storedUser = localStorage.getItem("user");
 
     if (!storedUser) {
@@ -38,14 +31,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
 
     try {
-      return JSON.parse(storedUser);
+      return JSON.parse(storedUser) as User;
     } catch {
       return null;
     }
   });
 
   const setAuth = (newToken: string, newUser: User) => {
-    //set the token and user in localStorage and update the state
     localStorage.setItem("token", newToken);
     localStorage.setItem("user", JSON.stringify(newUser));
 
@@ -54,25 +46,61 @@ export function AuthProvider({ children }: AuthProviderProps) {
   };
 
   const clearAuth = () => {
-    //clear the token and user from localStorage and update the state(synchronize the react state with localStorage)
-    localStorage.removeItem("token"); //
+    localStorage.removeItem("token");
     localStorage.removeItem("user");
 
-    setToken(null); // update the state to null
-    setUser(null); // update the state to null
+    setToken(null);
+    setUser(null);
   };
 
+  // Always re-read the current role/permissions from the server, never trust
+  // a cached copy in localStorage as the source of truth.
+  const refreshUser = async (): Promise<User | null> => {
+    const data = await authService.getCurrentUser();
+    if (data?.user) {
+      localStorage.setItem("user", JSON.stringify(data.user));
+      setUser(data.user);
+      return data.user;
+    }
+    return null;
+  };
+
+  useEffect(() => {
+    if (!localStorage.getItem("token")) return;
+
+    let cancelled = false;
+    authService
+      .getCurrentUser()
+      .then((data) => {
+        if (cancelled) return;
+        if (data?.user) {
+          localStorage.setItem("user", JSON.stringify(data.user));
+          setUser(data.user);
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        setToken(null);
+        setUser(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const value: AuthContextType = {
-    // create the context value object
     token,
     user,
     isAuthenticated: Boolean(token),
     setAuth,
     clearAuth,
+    refreshUser,
   };
 
   return (
-    // provide the context value to the children components
     <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
   );
 }
