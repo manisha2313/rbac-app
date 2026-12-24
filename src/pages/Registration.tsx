@@ -14,7 +14,7 @@ function Registration() {
   const [error, setError] = useState("");
   const navigate = useNavigate();
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = event?.target;
+    const { name, value } = event.target;
 
     setFormData((prev) => ({
       ...prev,

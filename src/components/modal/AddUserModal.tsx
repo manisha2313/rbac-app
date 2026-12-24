@@ -1,35 +1,28 @@
-import { useState, useEffect } from "react";
-import type { CreateUserPayload } from "../../types/user.ts";
+import { useState } from "react";
+import type { CreateUserPayload, Role } from "../../types/user.ts";
 import { createUser } from "../../services/userService.ts";
+import { roleLevel } from "../../utils/rbac.ts";
 import axios from "axios";
 
-interface RoleOption {
-  id: number;
-  name: string;
-}
 interface AddUserModalProps {
-  isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  roleOptions: Role[];
 }
-const roleOptions: RoleOption[] = [
-  { id: 1, name: "Admin" },
-  { id: 2, name: "Manager" },
-  { id: 3, name: "HR" },
-  { id: 4, name: "Employee" },
-];
 
-function Modal({ isOpen, onClose, onSuccess }: AddUserModalProps) {
-  const [formData, setFormData] = useState<CreateUserPayload>({
-    username: "",
-    email: "",
-    fullName: "",
-    password: "",
-    roleIds: [],
-  });
+const EMPTY_FORM: CreateUserPayload = {
+  username: "",
+  email: "",
+  fullName: "",
+  password: "",
+  roleIds: [],
+};
 
+function Modal({ onClose, onSuccess, roleOptions }: AddUserModalProps) {
+  const [formData, setFormData] = useState<CreateUserPayload>(EMPTY_FORM);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ) => {
@@ -46,20 +39,22 @@ function Modal({ isOpen, onClose, onSuccess }: AddUserModalProps) {
     }));
   };
 
-  // const handleSubmit = async (e: React.FormEvent) => {
-  //   e.preventDefault();
-  //   try {
-  //     await api.post("api/users", formData);
-  //     onClose();
-  //   } catch (error) {
-  //     console.error("Failed to add user", error);
-  //   }
-  // };
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setError(null);
+
+    if (formData.roleIds.length === 0) {
+      setError("Please select a role.");
+      return;
+    }
+
+    const allowedRoleIds = new Set(roleOptions.map((role) => role.id));
+    if (formData.roleIds.some((id) => !allowedRoleIds.has(id))) {
+      setError("You can only assign roles at or below your own highest role level.");
+      return;
+    }
 
     setLoading(true);
-    setError(null);
 
     try {
       const response = await createUser(formData);
@@ -75,29 +70,15 @@ function Modal({ isOpen, onClose, onSuccess }: AddUserModalProps) {
         const backendMessage = error.response?.data?.message;
         setError(backendMessage || "Unable to connect to the server");
       } else {
+        setError("Something went wrong. Please try again.");
       }
     } finally {
       setLoading(false);
     }
   };
-  useEffect(() => {
-    if (!isOpen) {
-      setFormData({
-        username: "",
-        email: "",
-        fullName: "",
-        password: "",
-        roleIds: [],
-      });
-    }
-  }, [isOpen]);
-
-  if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <section
         role="dialog"
         aria-modal="true"
@@ -183,16 +164,22 @@ function Modal({ isOpen, onClose, onSuccess }: AddUserModalProps) {
               value={formData.roleIds[0] ?? ""}
               onChange={handleRoleChange}
               required
-              className="w-full rounded-lg border px-3 py-2"
+              disabled={roleOptions.length === 0}
+              className="w-full rounded-lg border px-3 py-2 disabled:bg-gray-100"
             >
-              <option value="">Select a role</option>
+              <option value="">
+                {roleOptions.length === 0 ? "No assignable roles" : "Select a role"}
+              </option>
 
               {roleOptions.map((role) => (
                 <option key={role.id} value={role.id}>
-                  {role.name}
+                  {role.name} (level {roleLevel(role)})
                 </option>
               ))}
             </select>
+            <p className="mt-1 text-xs text-gray-500">
+              You can only assign roles at or below your own highest role level.
+            </p>
           </div>
           <div>
             {error && (
@@ -211,7 +198,7 @@ function Modal({ isOpen, onClose, onSuccess }: AddUserModalProps) {
             </button>
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || roleOptions.length === 0}
               className="rounded-lg bg-green-600 px-4 py-2 text-white hover:bg-green-700 disabled:opacity-50"
             >
               {loading ? "Creating..." : "Add User"}
@@ -222,4 +209,5 @@ function Modal({ isOpen, onClose, onSuccess }: AddUserModalProps) {
     </div>
   );
 }
+
 export default Modal;
