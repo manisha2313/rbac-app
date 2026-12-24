@@ -11,7 +11,7 @@ import Permission from "../pages/Permission";
 import User from "../pages/UserDetails";
 import Test from "../pages/test";
 import { RouteErrorFallback } from "../components/RouteErrorFallback";
-
+import NotFound from "../pages/NotFound";
 export const router = createBrowserRouter([
   {
     // Root layout route: its ErrorBoundary catches render errors from every child route.
@@ -72,7 +72,7 @@ export const router = createBrowserRouter([
       {
         // Catch-all route for unknown URLs.
         path: "*",
-        element: <RouteErrorFallback />,
+        element: <NotFound  />,
       },
     ],
   },
