@@ -1,4 +1,6 @@
 import api from "./api";
+import type { User } from "../types/user";
+
 const authService = {
   login: async (username: string, password: string) => {
     const response = await api.post("/api/auth/login", {
@@ -7,15 +9,24 @@ const authService = {
     });
     return response.data;
   },
-  register: async (username: string, password: string, email: string, fullName: string) => {
+  register: async (
+    username: string,
+    password: string,
+    email: string,
+    fullName: string,
+  ) => {
     const response = await api.post("/api/auth/register", {
       username,
       password,
       email,
-      fullName
+      fullName,
     });
     return response.data;
-  }
+  },
+  getCurrentUser: async (): Promise<{ user: User }> => {
+    const response = await api.get<{ user: User }>("/api/auth/me");
+    return response.data;
+  },
 };
 
 export default authService;

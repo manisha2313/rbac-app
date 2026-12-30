@@ -1,35 +1,30 @@
-import { useState, useEffect } from "react";
-import type { CreateUserPayload } from "../../types/user.ts";
-import { createUser } from "../../services/userService.ts";
+import { useState } from "react";
 import axios from "axios";
+import { AlertCircle, Loader2, UserPlus } from "lucide-react";
+import type { CreateUserPayload, Role } from "../../types/user.ts";
+import { createUser } from "../../services/userService.ts";
+import { roleLevel } from "../../utils/rbac.ts";
+import ModalShell from "../ui/ModalShell";
 
-interface RoleOption {
-  id: number;
-  name: string;
-}
 interface AddUserModalProps {
-  isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  roleOptions: Role[];
 }
-const roleOptions: RoleOption[] = [
-  { id: 1, name: "Admin" },
-  { id: 2, name: "Manager" },
-  { id: 3, name: "HR" },
-  { id: 4, name: "Employee" },
-];
 
-function Modal({ isOpen, onClose, onSuccess }: AddUserModalProps) {
-  const [formData, setFormData] = useState<CreateUserPayload>({
-    username: "",
-    email: "",
-    fullName: "",
-    password: "",
-    roleIds: [],
-  });
+const EMPTY_FORM: CreateUserPayload = {
+  username: "",
+  email: "",
+  fullName: "",
+  password: "",
+  roleIds: [],
+};
 
+function Modal({ onClose, onSuccess, roleOptions }: AddUserModalProps) {
+  const [formData, setFormData] = useState<CreateUserPayload>(EMPTY_FORM);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ) => {
@@ -46,20 +41,24 @@ function Modal({ isOpen, onClose, onSuccess }: AddUserModalProps) {
     }));
   };
 
-  // const handleSubmit = async (e: React.FormEvent) => {
-  //   e.preventDefault();
-  //   try {
-  //     await api.post("api/users", formData);
-  //     onClose();
-  //   } catch (error) {
-  //     console.error("Failed to add user", error);
-  //   }
-  // };
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setError(null);
+
+    if (formData.roleIds.length === 0) {
+      setError("Please select a role.");
+      return;
+    }
+
+    const allowedRoleIds = new Set(roleOptions.map((role) => role.id));
+    if (formData.roleIds.some((id) => !allowedRoleIds.has(id))) {
+      setError(
+        "You can only assign roles at or below your own highest role level.",
+      );
+      return;
+    }
 
     setLoading(true);
-    setError(null);
 
     try {
       const response = await createUser(formData);
@@ -75,151 +74,153 @@ function Modal({ isOpen, onClose, onSuccess }: AddUserModalProps) {
         const backendMessage = error.response?.data?.message;
         setError(backendMessage || "Unable to connect to the server");
       } else {
+        setError("Something went wrong. Please try again.");
       }
     } finally {
       setLoading(false);
     }
   };
-  useEffect(() => {
-    if (!isOpen) {
-      setFormData({
-        username: "",
-        email: "",
-        fullName: "",
-        password: "",
-        roleIds: [],
-      });
-    }
-  }, [isOpen]);
-
-  if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+    <ModalShell
+      titleId="add-user-title"
+      title="Add user"
+      description="Create an account and choose the role it starts with."
+      icon={<UserPlus aria-hidden="true" />}
+      onClose={onClose}
+      maxWidthClass="max-w-lg"
     >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="add-user-title"
-        className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl"
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 id="add-user-title" className="text-lg font-bold">
-            Add User
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close dialog"
-            className="text-gray-500 hover:text-gray-700"
-          >
-            &times;
-          </button>
-        </div>
-        <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="fullName" className="mb-1 block text-sm">
+            <label htmlFor="fullName" className="field-label">
               Full name
             </label>
             <input
               id="fullName"
-              className="w-full rounded-lg border px-3 py-2"
+              className="field"
               name="fullName"
+              placeholder="Jane Doe"
               value={formData.fullName}
               onChange={handleChange}
               required
             />
           </div>
+
           <div>
-            <label htmlFor="username" className="mb-1 block text-sm">
+            <label htmlFor="username" className="field-label">
               Username
             </label>
             <input
               id="username"
-              className="w-full rounded-lg border px-3 py-2"
+              className="field"
               name="username"
+              placeholder="jane.doe"
               value={formData.username}
               onChange={handleChange}
               required
             />
           </div>
-          <div>
-            <label htmlFor="email" className="mb-1 block text-sm">
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              className="w-full rounded-lg border px-3 py-2"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="password" className="mb-1 block text-sm">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              className="w-full rounded-lg border px-3 py-2"
-              name="password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-            />
-          </div>
+        </div>
 
-          <div>
-            <label htmlFor="role" className="mb-1 block text-sm">
-              Assign Role
-            </label>
+        <div>
+          <label htmlFor="email" className="field-label">
+            Email address
+          </label>
+          <input
+            id="email"
+            type="email"
+            className="field"
+            name="email"
+            placeholder="jane@company.com"
+            value={formData.email}
+            onChange={handleChange}
+            required
+          />
+        </div>
 
-            <select
-              id="role"
-              value={formData.roleIds[0] ?? ""}
-              onChange={handleRoleChange}
-              required
-              className="w-full rounded-lg border px-3 py-2"
-            >
-              <option value="">Select a role</option>
+        <div>
+          <label htmlFor="password" className="field-label">
+            Password
+          </label>
+          <input
+            id="password"
+            type="password"
+            className="field"
+            name="password"
+            placeholder="Set an initial password"
+            value={formData.password}
+            onChange={handleChange}
+            required
+          />
+        </div>
 
-              {roleOptions.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {role.name}
-                </option>
-              ))}
-            </select>
+        <div>
+          <label htmlFor="role" className="field-label">
+            Assign role
+          </label>
+          <select
+            id="role"
+            value={formData.roleIds[0] ?? ""}
+            onChange={handleRoleChange}
+            required
+            disabled={roleOptions.length === 0}
+            className="field"
+          >
+            <option value="">
+              {roleOptions.length === 0
+                ? "No assignable roles"
+                : "Select a role"}
+            </option>
+
+            {roleOptions.map((role) => (
+              <option key={role.id} value={role.id}>
+                {role.name} (level {roleLevel(role)})
+              </option>
+            ))}
+          </select>
+          <p className="field-hint">
+            You can only assign roles at or below your own highest role level.
+          </p>
+        </div>
+
+        {error && (
+          <div role="alert" className="alert alert-danger">
+            <AlertCircle aria-hidden="true" />
+            <span>{error}</span>
           </div>
-          <div>
-            {error && (
-              <p role="alert" className="text-sm text-red-600">
-                {error}
-              </p>
+        )}
+
+        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={loading}
+            className="btn btn-secondary"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={loading || roleOptions.length === 0}
+            className="btn btn-primary"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="spinner" aria-hidden="true" />
+                Creating...
+              </>
+            ) : (
+              <>
+                <UserPlus aria-hidden="true" />
+                Add user
+              </>
             )}
-          </div>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border px-4 py-2"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="rounded-lg bg-green-600 px-4 py-2 text-white hover:bg-green-700 disabled:opacity-50"
-            >
-              {loading ? "Creating..." : "Add User"}
-            </button>
-          </div>
-        </form>
-      </section>
-    </div>
+          </button>
+        </div>
+      </form>
+    </ModalShell>
   );
 }
+
 export default Modal;

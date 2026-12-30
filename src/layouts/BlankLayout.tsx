@@ -1,6 +1,6 @@
 // layouts/BlankLayout.tsx
 import { Outlet } from "react-router";
 
-export function BlankLayout() {
+export default function BlankLayout() {
   return <Outlet />;
 }

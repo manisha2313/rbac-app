@@ -1,10 +1,35 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="obsidian">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>rbac-app</title>
+    <meta name="theme-color" content="#070a12" />
+    <meta
+      name="description"
+      content="RBC Access — a role-based access control workspace for users, roles, and permissions."
+    />
+    <title>RBC Access · Identity &amp; Access Management</title>
+    <script>
+      (function () {
+        try {
+          var allowed = ["obsidian", "azure"];
+          var query = new URLSearchParams(window.location.search).get("theme");
+          var stored = window.localStorage.getItem("rbc-theme");
+          var theme = allowed.indexOf(query) !== -1 ? query : stored;
+          if (allowed.indexOf(theme) === -1) theme = "obsidian";
+          document.documentElement.dataset.theme = theme;
+        } catch (error) {
+          document.documentElement.dataset.theme = "obsidian";
+        }
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <div id="root"></div>
